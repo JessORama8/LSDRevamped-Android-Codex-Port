@@ -1,4 +1,5 @@
 """Pre-import validation and pinned NuGet extraction. Run in a disposable UBA checkout."""
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 from pathlib import Path
@@ -6,6 +7,7 @@ import re
 import shutil
 import subprocess
 import sys
+from urllib.parse import quote
 import xml.etree.ElementTree as ET
 import zipfile
 
@@ -152,6 +154,68 @@ def valid(path, oid, size):
     return path.is_file() and path.stat().st_size == size and digest(path) == oid
 
 
+def lfs_failure(result):
+    # Git output can contain PATs, signed URLs and user-specific paths. Only log
+    # fixed categories, never the raw command output or authentication headers.
+    message = (result.stderr + result.stdout).lower()
+    for reason, pattern in (
+        ("quota or bandwidth exceeded", r"quota|bandwidth|over its data"),
+        ("rate limited", r"\b429\b|rate limit"),
+        ("authentication or permission", r"\b40[13]\b|authentication|credential|permission|access denied"),
+        ("missing LFS object", r"\b404\b|missing object|object does not exist"),
+        ("origin unavailable", r"invalid remote|no such remote|not a valid remote|invalid remote name"),
+        ("TLS or network", r"tls|certificate|timeout|resolve host|connection|dial tcp"),
+        ("Git LFS arguments", r"unknown flag|unknown option|usage:"),
+    ):
+        if re.search(pattern, message):
+            return reason
+    return "unclassified Git LFS error"
+
+
+def download_media(revision, path, oid, size):
+    # Same public fork and commit as the checkout. Do not pass UBA credentials.
+    require(re.fullmatch(r"[0-9a-f]{40}", revision), "Expected a full Git revision")
+    require(not optional(path), f"Excluded audio requested: {path}")
+    url = (f"https://media.githubusercontent.com/media/JessORama8/LSDRevamped-Android-Codex-Port/"
+           f"{revision}/{quote(path.as_posix())}")
+    dest = CACHE / "media" / oid
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    if valid(dest, oid, size):
+        return dest
+    partial = dest.with_suffix(".part")
+    try:
+        result = subprocess.run([
+            "curl", "-q", "--proto", "=https", "-fsSL", "--retry", "2",
+            "--connect-timeout", "15", "--max-time", "120", "--max-filesize", str(size),
+            "-w", "%{http_code}", "-o", partial.as_posix(), url,
+        ], capture_output=True, text=True)
+        status = result.stdout.strip()
+        if result.returncode:
+            reason = {"401": "authentication", "403": "access denied", "404": "object unavailable",
+                      "429": "rate limited"}.get(status, "download failed")
+            raise SystemExit(f"GitHub media {reason} for {path} (HTTP {status}, curl {result.returncode})")
+        require(valid(partial, oid, size), f"GitHub media size or SHA-256 mismatch: {path}")
+        partial.replace(dest)
+        return dest
+    finally:
+        partial.unlink(missing_ok=True)
+
+
+def fetch_missing(revision, pending):
+    # A failed batch can already have populated some objects. Deduplicate by
+    # pointer and fetch just the objects that are still missing or corrupt.
+    missing = {h: (p, n) for p, h, n, src in pending if not valid(src, h, n)}
+    if not missing:
+        return {}
+    print(f"Recovering {len(missing)} required objects from GitHub media at {revision}", flush=True)
+    pool = ThreadPoolExecutor(max_workers=4)
+    try:
+        jobs = {h: pool.submit(download_media, revision, p, h, n) for h, (p, n) in missing.items()}
+        return {h: task.result() for h, task in jobs.items()}
+    finally:
+        pool.shutdown(wait=True, cancel_futures=True)
+
+
 def assets():
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
     print("Validating LFS at", revision)
@@ -173,14 +237,17 @@ def assets():
         # Only named SFX and non-audio extensions. No unrestricted LFS pull or checkout.
         include = ["*.webm", "*.png", "*.dll", "*.tmap", "*.tobj"]
         include.extend(p.as_posix() for p in missing if p.suffix in (".wav", ".ogg"))
-        result = subprocess.run(["git", "lfs", "fetch", "--include=" + ",".join(include),
-                                 "--exclude=", "origin", revision], capture_output=True, text=True)
-        if result.returncode:
-            log = (result.stderr + result.stdout).lower()
-            reason = next((s for s in ("quota", "bandwidth", "403", "401", "permission", "404", "missing object")
-                           if s in log), "check origin, authentication and LFS availability")
-            raise SystemExit(f"LFS fetch failed ({reason}): " + ", ".join(map(str, missing)))
+        try:
+            result = subprocess.run(["git", "-c", "lfs.fetchrecentalways=false", "lfs", "fetch",
+                                     "--include=" + ",".join(include), "--exclude=", "origin", revision],
+                                    capture_output=True, text=True, errors="replace", timeout=180)
+            if result.returncode:
+                print(f"Git LFS fetch exited {result.returncode}: {lfs_failure(result)}", flush=True)
+        except subprocess.TimeoutExpired:
+            print("Git LFS fetch timed out after 180 seconds", flush=True)
+    recovered = fetch_missing(revision, pending)
     for path, oid, size, src in pending:
+        src = recovered.get(oid, src)
         require(valid(src, oid, size), f"Missing or corrupt LFS object {oid}: {path}")
         if path.exists() and path.stat().st_size:
             require(path.stat().st_size < 1024 and path.read_bytes().startswith(b"version https://git-lfs."),

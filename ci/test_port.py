@@ -48,6 +48,52 @@ class Checks(unittest.TestCase):
             with self.assertRaisesRegex(SystemExit, "pointer or invalid file.*libLSD"):
                 prepare.verify_sdk()
 
+    def test_lfs_diagnostics_redact_credentials(self):
+        for message, expected in (("HTTP 403", "authentication"), ("bandwidth quota", "quota"),
+                                  ("404 not found", "missing LFS object"), ("HTTP 429", "rate limited")):
+            result = subprocess.CompletedProcess([], 1, "", f"{message} https://secret@example.org")
+            self.assertIn(expected, prepare.lfs_failure(result))
+            self.assertNotIn("secret", prepare.lfs_failure(result))
+
+    def test_media_checked_before_use(self):
+        with TemporaryDirectory() as tmp, patch.object(prepare, "CACHE", Path(tmp)):
+            path = Path("LSDR/Assets/a folder/OPENING.STR[0].webm")
+            expected = Path(tmp) / "expected"
+            expected.write_bytes(b"valid")
+            oid = prepare.digest(expected)
+            revision = "a" * 40
+
+            def curl(args, **kwargs):
+                self.assertTrue(args[-1].endswith(f"/{revision}/LSDR/Assets/a%20folder/OPENING.STR%5B0%5D.webm"))
+                Path(args[args.index("-o") + 1]).write_bytes(payload)
+                return subprocess.CompletedProcess(args, 0, "200", "")
+
+            with patch.object(prepare.subprocess, "run", side_effect=curl) as request:
+                for payload in (b"shorter than expected", b"wrong"):
+                    with self.assertRaisesRegex(SystemExit, "mismatch"):
+                        prepare.download_media(revision, path, oid, 5)
+                    self.assertEqual(list((Path(tmp) / "media").iterdir()), [])
+                payload = b"valid"
+                result = prepare.download_media(revision, path, oid, 5)
+                self.assertEqual(result.read_bytes(), payload)
+                request.reset_mock()
+                self.assertEqual(prepare.download_media(revision, path, oid, 5), result)
+                with self.assertRaisesRegex(SystemExit, "Excluded audio"):
+                    prepare.download_media(revision, Path("Music/track.ogg"), oid, 5)
+                request.assert_not_called()
+
+    def test_partial_lfs_fetch(self):
+        with TemporaryDirectory() as tmp, patch.object(prepare, "download_media") as download:
+            found = Path(tmp) / "found"
+            found.write_bytes(b"ok")
+            missing = Path(tmp) / "missing"
+            pending = [(Path("a.png"), prepare.digest(found), 2, found),
+                       (Path("b.png"), "b" * 64, 4, missing),
+                       (Path("c.png"), "b" * 64, 4, missing)]
+            recovered = prepare.fetch_missing("a" * 40, pending)
+            self.assertEqual(list(recovered), ["b" * 64])
+            download.assert_called_once()
+
     def test_missing_dependency(self):
         with TemporaryDirectory() as tmp, patch.object(prepare, "SDK", Path(tmp)):
             with self.assertRaisesRegex(SystemExit, "package.json"):
