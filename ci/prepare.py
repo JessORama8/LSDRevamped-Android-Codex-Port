@@ -39,6 +39,17 @@ def digest(path):
     return hash_.hexdigest()
 
 
+def verify_sdk():
+    # These two precompiled references are mandatory for the SDK assembly.
+    vendor = SDK / "Vendor"
+    for name in ("libLSD.dll", "MoonSharp.Interpreter.dll"):
+        dll = file(vendor / name)
+        with dll.open("rb") as stream:
+            require(stream.read(2) == b"MZ", f"Expected a DLL, found a pointer or invalid file: {dll}")
+        file(vendor / (name + ".meta"))
+        print(f"Verified SDK reference {name} ({dll.stat().st_size} bytes)")
+
+
 def packages(verify):
     pins = {e.get("id"): e.get("version") for e in ET.parse(file(ROOT / "packages.config")).getroot()}
     require(pins == {k: v[0] for k, v in PACKAGES.items()}, "Unexpected packages.config versions")
@@ -54,7 +65,7 @@ def packages(verify):
         archive = CACHE / f"{key}.{v}.nupkg"
         if not archive.exists() or digest(archive) != checksum:
             url = f"https://api.nuget.org/v3-flatcontainer/{key}/{v}/{archive.name}"
-            subprocess.run(["curl", "-fsSL", "--retry", "2", "-o", str(archive), url], check=True)
+            subprocess.run(["curl", "-fsSL", "--retry", "2", "-o", archive.as_posix(), url], check=True)
         require(digest(archive) == checksum, f"NuGet checksum mismatch: {archive}")
         target.parent.mkdir(parents=True, exist_ok=True)
         with zipfile.ZipFile(archive) as package:
@@ -192,6 +203,7 @@ if __name__ == "__main__":
     CACHE.mkdir(exist_ok=True)
     if "--verify-installed" in sys.argv:
         packages(True)
+        verify_sdk()
     else:
         project()
         packages(False)

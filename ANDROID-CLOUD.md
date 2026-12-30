@@ -18,7 +18,9 @@
    | Pre-Export Method | `LSDR.Mobile.CloudBuild.PreExport` |
    | Post-Build Script | `ci/uba-postbuild.sh` |
 
-6. Under **Configurations** tap **Build** once. Verify the SHA in **Build history**. Save the APK hash, version code and signer SHA-256 privately. For an update set EXPECTED_SIGNER_SHA256 and PREVIOUS_VERSION_CODE in the configuration to match the prior successful build. A signer mismatch or lower version means stop.
+   Keep these same paths with the LSDR project subfolder. The project-level scripts forward to the repository scripts. Build #1 at 8985e5a skipped both hooks and failed SDK compilation. On the next clean build check the log for **LSDR prebuild hook started**, **Verified SDK reference libLSD.dll**, **Verified SDK reference MoonSharp.Interpreter.dll**, then **LSDR prebuild complete** before Unity opens. If you see “Script configured, but not found” again, capture that line and the revision before another attempt.
+
+6. Under **Configurations** tap **Build** once on the updated branch. Avoid replaying an older revision. Verify the SHA in **Build history**. Save the APK hash, version code and signer SHA-256 privately. For an update set EXPECTED_SIGNER_SHA256 and PREVIOUS_VERSION_CODE in the configuration to match the prior successful build. A signer mismatch or lower version means stop.
 7. On success use **⋮ → Download .ZIP file**, then **Samsung My Files → Downloads → Extract**. Tap the APK. Permit installation from My Files only if needed and revoke afterward. Keep existing data. If the signature conflicts, stop and check the signing configuration. Never uninstall or clear storage as a shortcut.
 
 ## Touch test in airplane mode

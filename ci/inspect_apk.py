@@ -13,7 +13,7 @@ def player():
     start = Path(".uba/build-start")
     require(start.exists(), "Missing pre-build timestamp")
     candidates = set()
-    for key in ("UNITY_PLAYER_PATH", "UNITY_BUILD_OUTPUT_PATH", "BUILD_OUTPUT_DIRECTORY"):
+    for key in ("UNITY_PLAYER_PATH", "OUTPUT_DIRECTORY", "UNITY_BUILD_OUTPUT_PATH", "BUILD_OUTPUT_DIRECTORY"):
         if not os.getenv(key):
             continue
         path = Path(os.environ[key]).resolve()

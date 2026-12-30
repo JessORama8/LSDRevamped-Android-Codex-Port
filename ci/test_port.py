@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import re
 import struct
+import subprocess
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
@@ -24,6 +25,28 @@ class Checks(unittest.TestCase):
         actions = json.loads((base / "Input/InputActions.inputactions").read_text())
         ids = [x["id"] for m in actions["maps"] for x in m["actions"] + m["bindings"]]
         self.assertEqual(len(ids), len(set(ids)))
+
+    def test_uba_hook_paths(self):
+        # Both resolution bases must work with the same UBA dashboard settings.
+        for base in (Path("."), Path("LSDR")):
+            for phase in ("prebuild", "postbuild"):
+                script = Path("ci") / f"uba-{phase}.sh"
+                self.assertNotIn(b"\r", (base / script).read_bytes())
+                subprocess.run(["bash", "-n", str(script)], cwd=base, check=True)
+            env = os.environ.copy()
+            env.pop("UNITY_PLAYER_PATH", None)
+            result = subprocess.run(["bash", "ci/uba-postbuild.sh"], cwd=base,
+                                    env=env, text=True, capture_output=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("Missing UNITY_PLAYER_PATH", result.stderr)
+
+    def test_sdk_pointer_blocks_import(self):
+        with TemporaryDirectory() as tmp, patch.object(prepare, "SDK", Path(tmp)):
+            vendor = Path(tmp) / "Vendor"
+            vendor.mkdir()
+            (vendor / "libLSD.dll").write_text("version https://git-lfs.github.com/spec/v1\n")
+            with self.assertRaisesRegex(SystemExit, "pointer or invalid file.*libLSD"):
+                prepare.verify_sdk()
 
     def test_missing_dependency(self):
         with TemporaryDirectory() as tmp, patch.object(prepare, "SDK", Path(tmp)):

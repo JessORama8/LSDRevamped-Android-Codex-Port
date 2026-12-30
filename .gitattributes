@@ -7,3 +7,5 @@
 *.webm filter=lfs diff=lfs merge=lfs -text
 ci/*.sh text eol=lf
 *.cs whitespace=cr-at-eol
+LSDR/ci/*.sh text eol=lf
+LSDR/move-packages.bash text eol=lf
