@@ -82,3 +82,12 @@ Assets/Plugins.meta
 [Mm]ods/
 
 UserSettings/Layouts/*.dwlt
+# The local music importer uses a single Android Java source plugin.
+!Assets/Plugins.meta
+!Assets/Plugins/
+Assets/Plugins/*
+!Assets/Plugins/Android.meta
+!Assets/Plugins/Android/
+Assets/Plugins/Android/*
+!Assets/Plugins/Android/MusicPicker.java
+!Assets/Plugins/Android/MusicPicker.java.meta

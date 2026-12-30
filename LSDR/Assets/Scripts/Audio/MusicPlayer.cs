@@ -30,9 +30,35 @@ namespace LSDR.Audio
             _source.playOnAwake = false;
         }
 
-        public void StopSong() => StartCoroutine(stopSong());
+        public void StopSong()
+        {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            StopAllCoroutines();
+#endif
+            StartCoroutine(stopSong());
+        }
 
-        public void PlaySong(SongAsset song) => StartCoroutine(playSong(song));
+        public void PlaySong(SongAsset song)
+        {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            StopAllCoroutines();
+#endif
+            StartCoroutine(playSong(song));
+        }
+
+#if UNITY_ANDROID && !UNITY_EDITOR
+        AudioClip localClip;
+
+        void ReleaseLocal()
+        {
+            if (!localClip) return;
+            if (_source && _source.clip == localClip) _source.clip = null;
+            Destroy(localClip);
+            localClip = null;
+        }
+
+        void OnDestroy() => ReleaseLocal();
+#endif
 
         protected IEnumerator playSong(SongAsset song)
         {
@@ -40,10 +66,20 @@ namespace LSDR.Audio
 
             yield return new WaitForSecondsRealtime(0.5f);
 
-            if (song == null || song.IsSilent) yield break;
+            if (song == null) yield break;
+            AudioClip selected = song.Clip;
+#if UNITY_ANDROID && !UNITY_EDITOR
+            ReleaseLocal();
+            if (!selected)
+            {
+                yield return Mobile.LocalMusic.Load(Mobile.LocalMusic.Find(song), clip => localClip = clip);
+                selected = localClip;
+            }
+#endif
+            if (!selected) yield break;
 
             _source.volume = 1;
-            _source.clip = song.Clip;
+            _source.clip = selected;
             _source.Play();
 
         }
@@ -59,6 +95,9 @@ namespace LSDR.Audio
                 t += Time.unscaledDeltaTime;
             }
             _source.Stop();
+#if UNITY_ANDROID && !UNITY_EDITOR
+            ReleaseLocal();
+#endif
         }
     }
 }

@@ -44,7 +44,11 @@ namespace LSDR.UI
 
         public void UpdateSongText(SongAsset currentSong)
         {
-            if (currentSong == null || currentSong.IsSilent)
+            bool missing = currentSong == null || currentSong.IsSilent;
+#if UNITY_ANDROID && !UNITY_EDITOR
+            if (missing && Mobile.LocalMusic.Find(currentSong) != null) missing = false;
+#endif
+            if (missing)
             {
                 SongNameTextElement.text = "No song playing";
                 SongArtistTextElement.text = "";

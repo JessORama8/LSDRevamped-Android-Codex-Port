@@ -80,3 +80,8 @@ storageconf.yaml
 *.keystore
 *.log
 __pycache__/
+
+# Generated from SongAsset references in the disposable Android checkout.
+/LSDR/Assets/Resources/MobileMusicIndex.txt
+/LSDR/Assets/Resources/MobileMusicIndex.txt.meta
+LSDR-Music-Pack*.zip

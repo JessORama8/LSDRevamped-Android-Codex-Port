@@ -216,6 +216,31 @@ def fetch_missing(revision, pending):
         pool.shutdown(wait=True, cancel_futures=True)
 
 
+def music_index():
+    """Keep the original clip IDs available even when the audio is absent at import."""
+    assets = ROOT / "Assets"
+    original = assets / "Resources/Original"
+    sound = assets / "UnityEditor/Resources/Sound"
+    songs = list(original.glob("STG*/LoadedTracks/*/*Song.asset")) + list((sound / "Music").glob("*.asset"))
+    result = {}
+    for song in songs:
+        data = song.read_text(encoding="utf-8-sig")
+        if "guid: d55d2232aba24b96bdfbcbf000f0cea7" not in data:
+            continue
+        if "Clip: {fileID: 0}" in data:
+            continue  # Original intentional silence.
+        clip = re.search(r"Clip: \{fileID: 8300000, guid: ([a-f0-9]{32}),", data)
+        require(clip and clip[1] not in result, f"Missing or duplicate clip reference in {song}")
+        result[clip[1]] = song.with_suffix("").as_posix().split("/Resources/", 1)[1]
+    require(len(result) == 651, f"Expected 651 dream and Revamped songs, got {len(result)}")
+    title = (assets / "UnityEditor/Scenes/titlescreen.unity").read_text(encoding="utf-8-sig")
+    for label in ("NormalMusic", "KanjiMusic", "DownerMusic", "UpperMusic"):
+        clip = re.search(label + r": \{fileID: 8300000, guid: ([a-f0-9]{32}),", title)
+        require(clip and clip[1] not in result, f"Missing or duplicate menu music reference {label}")
+        result[clip[1]] = label
+    return result
+
+
 def assets():
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
     print("Validating LFS at", revision)
@@ -258,6 +283,10 @@ def assets():
     (CACHE / "missing-audio.txt").write_text("\n".join(map(str, omitted)), encoding="utf8")
     print(f"Verified {len(needed)} assets. Optional audio omitted: {len(omitted)} (see .uba/missing-audio.txt)")
     if "--stage" in sys.argv:
+        index = music_index()
+        (ROOT / "Assets/Resources/MobileMusicIndex.txt").write_text(
+            "".join(f"{guid}\t{path}\n" for guid, path in sorted(index.items())), encoding="utf-8")
+        print(f"Indexed {len(index)} local music slots without bundling audio")
         for path in omitted + list((ROOT / "Assets/Resources/Original").glob("STG*/*.SEQ")):
             for item in (path, Path(str(path) + ".meta")):
                 if item.exists():

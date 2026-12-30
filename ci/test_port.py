@@ -38,6 +38,18 @@ class Checks(unittest.TestCase):
         with patch.object(subprocess, "check_output", side_effect=failure), self.assertRaises(subprocess.CalledProcessError):
             inspect_apk.verify_signer("apksigner", Path("app.apk"))
 
+    def test_music_index(self):
+        index = prepare.music_index()
+        self.assertEqual(len(index), 655)
+        self.assertEqual(len(set(index.values())), 655)
+        self.assertEqual(sum("/LoadedTracks/" in v for v in index.values()), 462)
+        self.assertEqual(sum(v.startswith("Sound/Music/") for v in index.values()), 189)
+        self.assertEqual({v for v in index.values() if "/" not in v},
+                         {"NormalMusic", "KanjiMusic", "DownerMusic", "UpperMusic"})
+        self.assertTrue(all(re.fullmatch(r"[0-9a-f]{32}", k) for k in index))
+        for v in index.values():
+            self.assertNotRegex(v, r"[\t\r\n]")
+
     def test_project(self):
         prepare.project()
         base = Path("LSDR/Assets/UnityEditor")
