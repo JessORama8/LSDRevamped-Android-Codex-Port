@@ -1,0 +1,4 @@
+[lfs]
+    # Skip audio during checkout and default LFS pulls. ci/prepare.py
+    # explicitly fetches the required sound effects by path.
+    fetchexclude = *.wav,*.ogg

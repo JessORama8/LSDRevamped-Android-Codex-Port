@@ -41,6 +41,17 @@ class Checks(unittest.TestCase):
             item.write_bytes(b"other")
             self.assertFalse(prepare.valid(item, oid, 5))
 
+    def test_checkout_exclusions(self):
+        import configparser
+        import fnmatch
+        config = configparser.ConfigParser()
+        config.read(".lfsconfig")
+        excluded = config["lfs"]["fetchexclude"].split(",")
+        for path, _, _ in prepare.pointers():
+            if prepare.optional(path):
+                self.assertTrue(any(fnmatch.fnmatchcase(path.name, pattern)
+                                    for pattern in excluded), str(path))
+
     def test_optional(self):
         for name in ("LoadedTracks/test.wav", "Sound/Menu/In Linking.ogg", "Music/test.ogg"):
             self.assertTrue(prepare.optional(Path(name)))
