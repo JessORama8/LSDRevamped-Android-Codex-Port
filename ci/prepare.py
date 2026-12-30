@@ -82,13 +82,19 @@ def project():
         file(ROOT / path)
     resources = ROOT / "Assets/Resources"
     original = resources / "Original"
-    file(original / "OriginalDreamsMod.asset")
-    file(original / "OriginalDreams.asset")
+    mod = file(original / "OriginalDreamsMod.asset").read_text()
+    journal = file(original / "OriginalDreams.asset").read_text()
+    def guid(asset):
+        return re.search(r"^guid: (\w+)", file(Path(str(asset) + ".meta")).read_text(), re.M)[1]
+    require(guid(original / "OriginalDreams.asset") in mod, "Broken built-in journal reference")
     for i in range(14):
         stage = f"STG{i:02d}"
         prefab = file(original / stage / (stage + ".prefab"))
         require(prefab.read_bytes().startswith(b"%YAML"), f"Invalid dream prefab: {prefab}")
         file(Path(str(prefab) + ".meta"))
+        dreams = list(prefab.parent.glob(stage + "-*.asset"))
+        require(any(guid(d) in journal and f"DreamPrefabPath: Original/{stage}/{stage}" in d.read_text()
+                    for d in dreams), f"Broken journal dream reference: {stage}")
     inputs = ROOT / "Assets/UnityEditor/Input/InputActions.inputactions"
     actions = json.loads(inputs.read_text())
     wrapper = inputs.with_suffix(".cs").read_text().split('FromJson(@"', 1)[1].split('");', 1)[0]
@@ -138,9 +144,8 @@ def assets():
     needed, omitted = [], []
     for path, oid, size in pointers():
         if optional(path):
-            # Quarantine unavailable music and raw song data outside Unity's import tree.
-            if not valid(path, oid, size):
-                omitted.append(path)
+            # UBA checkout content is not an authorized local music library.
+            omitted.append(path)
             continue
         if path.name != "MoonSharp.Interpreter.dll":
             needed.append((path, oid, size))
@@ -170,7 +175,7 @@ def assets():
         shutil.copyfile(src, path)
         require(valid(path, oid, size), f"Failed LFS validation: {path}")
     (CACHE / "missing-audio.txt").write_text("\n".join(map(str, omitted)), encoding="utf8")
-    print(f"Verified {len(needed)} assets. Optional audio missing: {len(omitted)} (see .uba/missing-audio.txt)")
+    print(f"Verified {len(needed)} assets. Optional audio omitted: {len(omitted)} (see .uba/missing-audio.txt)")
     if "--stage" in sys.argv:
         for path in omitted + list((ROOT / "Assets/Resources/Original").glob("STG*/*.SEQ")):
             for item in (path, Path(str(path) + ".meta")):

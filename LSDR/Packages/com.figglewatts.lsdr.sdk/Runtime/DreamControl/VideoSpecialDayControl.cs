@@ -10,13 +10,18 @@ namespace LSDR.SDK.DreamControl
     public class VideoSpecialDayControl : MonoBehaviour
     {
         protected VideoPlayer _videoPlayer;
-        protected bool _over = false;
+        protected bool _over = true;
         protected Action _onFinished;
 
         public void Awake()
         {
             _videoPlayer = GetComponent<VideoPlayer>();
             _videoPlayer.loopPointReached += endVideoDay;
+            _videoPlayer.errorReceived += (player, error) =>
+            {
+                Debug.LogWarning(error);
+                endVideoDay(player);
+            };
         }
 
         public void BeginVideoClip(VideoClip clip, Action onFinished = null)
@@ -30,6 +35,7 @@ namespace LSDR.SDK.DreamControl
         public void BeginVideoDay(VideoSpecialDay day)
         {
             _over = false;
+            _onFinished = null;
             _videoPlayer.clip = day.VideoClip;
             _videoPlayer.Play();
         }
@@ -39,7 +45,8 @@ namespace LSDR.SDK.DreamControl
             bool skipInputPressed = Gamepad.current != null && (Gamepad.current.buttonSouth.wasPressedThisFrame ||
                                                                 Gamepad.current.startButton.wasPressedThisFrame);
             bool skipKeyPressed = Keyboard.current != null && Keyboard.current.anyKey.wasPressedThisFrame;
-            if (!_over && _videoPlayer.isPlaying && (skipInputPressed || skipKeyPressed))
+            bool tap = Touchscreen.current?.primaryTouch.press.wasPressedThisFrame == true;
+            if (!_over && (tap || skipInputPressed || skipKeyPressed))
             {
                 endVideoDay(_videoPlayer);
             }
@@ -47,6 +54,7 @@ namespace LSDR.SDK.DreamControl
 
         protected void endVideoDay(VideoPlayer player)
         {
+            if (_over) return;
             _over = true;
             if (_onFinished != null)
             {

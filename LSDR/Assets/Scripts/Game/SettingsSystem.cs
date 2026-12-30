@@ -101,6 +101,10 @@ namespace LSDR.Game
                     Settings.CurrentControlSchemeIndex = ControlSchemeLoader.Schemes.FindIndex(s => s.Name == "Revamped" && !s.Editable);
             }
 
+            if (Application.platform == RuntimePlatform.Android &&
+                (Settings.CurrentModIndex < 0 || Settings.CurrentModIndex >= ModLoaderSystem.ModsCount))
+                Settings.CurrentModIndex = 0;
+
             if (Settings.Profiles.Count == 0) Settings.Profiles = SettingsProfile.CreateDefaultProfiles();
 
             // register the new settings object

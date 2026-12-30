@@ -32,7 +32,7 @@ namespace LSDR.InputManagement
         {
             get
             {
-                if (_currentSchemeHandle > Schemes.Count)
+                if (_currentSchemeHandle >= Schemes.Count)
                     return Schemes[Schemes.Count - 1];
                 if (_currentSchemeHandle < 0) return Schemes[index: 0];
 
@@ -67,6 +67,13 @@ namespace LSDR.InputManagement
 
         public void OnInputSystemDeviceChange(InputDevice device, InputDeviceChange change)
         {
+            if (LastUsedDevice == device && device is Gamepad &&
+                (change == InputDeviceChange.Removed || change == InputDeviceChange.Disconnected) &&
+                Touchscreen.current != null)
+            {
+                setLastUsedDevice(Touchscreen.current);
+                return;
+            }
             if (LastUsedDevice == device || !isPlayerDevice(device)) return;
             if (change != InputDeviceChange.Added && change != InputDeviceChange.Reconnected) return;
             setLastUsedDevice(device);

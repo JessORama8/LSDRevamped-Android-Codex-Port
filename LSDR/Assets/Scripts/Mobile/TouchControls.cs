@@ -111,12 +111,13 @@ namespace LSDR.Mobile
                 Clear();
                 return;
             }
-            if (safe != Screen.safeArea || fps != player.ControlScheme.Current.FpsControls)
+            if (safe != Screen.safeArea || fps != player.ControlScheme.Current.FpsControls || unit <= 0)
             {
                 Clear();
                 fps = player.ControlScheme.Current.FpsControls;
                 Layout();
             }
+            if (unit <= 0) return;
             visible = true;
             GamepadState state = new GamepadState();
             motion = Vector2.zero;

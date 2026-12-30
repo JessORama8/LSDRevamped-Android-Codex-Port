@@ -20,7 +20,8 @@ namespace LSDR.SDK.DreamControl
             bool skipInputPressed = Gamepad.current != null && (Gamepad.current.buttonSouth.wasPressedThisFrame ||
                                                                 Gamepad.current.startButton.wasPressedThisFrame);
             bool skipKeyPressed = Keyboard.current != null && Keyboard.current.anyKey.wasPressedThisFrame;
-            if (!_over && (skipInputPressed || skipKeyPressed))
+            bool tap = Touchscreen.current?.primaryTouch.press.wasPressedThisFrame == true;
+            if (!_over && (tap || skipInputPressed || skipKeyPressed))
             {
                 endTextDay();
             }

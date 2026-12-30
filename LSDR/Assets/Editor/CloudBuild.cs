@@ -19,6 +19,21 @@ namespace LSDR.Mobile
                 scenes.Any(path => !AssetDatabase.LoadAssetAtPath<SceneAsset>(path)))
                 throw new BuildFailedException("Check enabled LSDR scenes and their order.");
 
+            var mod = AssetDatabase.LoadAssetAtPath<SDK.Data.LSDRevampedMod>(
+                "Assets/Resources/Original/OriginalDreamsMod.asset");
+            if (!mod || mod.Journals == null || mod.Journals.Count == 0 || !mod.Journals[0])
+                throw new BuildFailedException("Original Dreams journal failed to import.");
+            var dreams = mod.Journals[0].Dreams;
+            if (dreams == null || dreams.Count != 14 || dreams.Any(d => !d) ||
+                !dreams.Any(d => d.FirstDay) || dreams.Count(d => d.Linkable) < 2)
+                throw new BuildFailedException("Invalid built-in first day or link destinations.");
+            foreach (var dream in dreams)
+            {
+                string path = "Assets/Resources/" + dream.DreamPrefabPath + ".prefab";
+                if (!AssetDatabase.LoadAssetAtPath<GameObject>(path))
+                    throw new BuildFailedException("Missing imported dream: " + path);
+            }
+
             const BuildTargetGroup group = BuildTargetGroup.Android;
             const string id = "com.jess.lsdrmobile";
             // UTC seconds since 2024. Keep increasing across UBA configuration changes.

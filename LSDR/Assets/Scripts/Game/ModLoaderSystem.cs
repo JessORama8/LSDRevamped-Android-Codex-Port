@@ -85,12 +85,14 @@ namespace LSDR.Game
                     if (modLoadRequest.allAssets.Length > 1)
                     {
                         Debug.LogWarning($"Unable to load mod '{modFile}', multiple LSDRevampedMods in bundle");
+                        bundleLoadRequest.assetBundle.Unload(true);
                         continue;
                     }
 
                     if (modLoadRequest.allAssets.Length == 0)
                     {
                         Debug.LogWarning($"Unable to load mod '{modFile}', no LSDRevampedMod in bundle");
+                        bundleLoadRequest.assetBundle.Unload(true);
                         continue;
                     }
 
@@ -151,12 +153,14 @@ namespace LSDR.Game
                     if (mods.Length > 1)
                     {
                         Debug.LogWarning($"Unable to load mod '{modFile}', multiple LSDRevampedMods in bundle");
+                        loadedBundle.Unload(true);
                         continue;
                     }
 
                     if (mods.Length == 0)
                     {
                         Debug.LogWarning($"Unable to load mod '{modFile}', no LSDRevampedMod in bundle");
+                        loadedBundle.Unload(true);
                         continue;
                     }
 
