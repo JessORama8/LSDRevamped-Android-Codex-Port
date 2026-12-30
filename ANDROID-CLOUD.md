@@ -1,5 +1,8 @@
 # LSDR on Galaxy • private manual builds
 
+> [!IMPORTANT]
+> **This Android port was made with AI.** OpenAI Codex wrote the Android code and build scripts under JessORama8’s direction. JessORama8 tested the port on a Galaxy S26 Ultra. The original [LSD: Revamped](https://github.com/Figglewatts/LSDRevamped) is by Figglewatts and contributors.
+
 **Source** [JessORama8/LSDRevamped-Android-Codex-Port](https://github.com/JessORama8/LSDRevamped-Android-Codex-Port), starting from master at e4d5bfe3899cd451328003d741ac8a27acec9ffb. Public fork branches expose source changes. Keep APKs, logs, signing material and saves private. No upstream PR.
 
 ## From your phone
