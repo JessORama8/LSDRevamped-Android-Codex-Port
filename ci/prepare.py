@@ -74,6 +74,9 @@ def project():
             and lock[browser]["version"] == manifest[browser]
             and lock[browser]["hash"] == "ad2a81ec3068eafd48753df1825a8dd7201ce60c"
             and lock[SDK.name]["source"] == "embedded", "Invalid SDK or AssetBundles-Browser lock")
+    require(lock["com.unity.nuget.newtonsoft-json"]["version"] == "3.2.1", "Missing JSON dependency")
+    for name, version in manifest.items():
+        require(lock[name]["version"] == version, f"Package lock mismatch: {name}")
     require(manifest["com.unity.inputsystem"] == lock["com.unity.inputsystem"]["version"], "Input lock mismatch")
     scenes = file(ROOT / "ProjectSettings/EditorBuildSettings.asset").read_text()
     paths = re.findall(r"enabled: 1\s+path: (.*)", scenes)

@@ -34,12 +34,11 @@ namespace LSDR.Mobile
                     throw new BuildFailedException("Missing imported dream: " + path);
             }
 
-            const BuildTargetGroup group = BuildTargetGroup.Android;
             const string id = "com.jess.lsdrmobile";
             // UTC seconds since 2024. Keep increasing across UBA configuration changes.
             int code = checked((int)(DateTimeOffset.UtcNow.ToUnixTimeSeconds() - 1704067200L));
-            PlayerSettings.SetApplicationIdentifier(group, id);
-            PlayerSettings.SetScriptingBackend(group, ScriptingImplementation.IL2CPP);
+            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, id);
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
             PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
@@ -48,7 +47,7 @@ namespace LSDR.Mobile
             EditorUserBuildSettings.buildAppBundle = false;
             EditorUserBuildSettings.exportAsGoogleAndroidProject = false;
             PlayerSettings.Android.buildApkPerCpuArchitecture = false;
-            PlayerSettings.Android.useAPKExpansionFiles = false;
+            PlayerSettings.Android.splitApplicationBinary = false;
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
             PlayerSettings.allowedAutorotateToLandscapeLeft = true;
             PlayerSettings.allowedAutorotateToLandscapeRight = true;

@@ -21,7 +21,7 @@ namespace LSDR.UI.Title
             {
                 yield return req.SendWebRequest();
 
-                if (req.isNetworkError)
+                if (req.result != UnityWebRequest.Result.Success)
                 {
                     Debug.LogWarning($"Unable to check for latest version: {req.error}");
                 }
