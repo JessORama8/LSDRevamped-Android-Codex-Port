@@ -19,7 +19,7 @@ namespace LSDR.UI
 
         public void LateUpdate()
         {
-            if (ControlScheme.LastUsedDevice is Mouse || EventSystem.current == null) return;
+            if (ControlScheme.UsingPointer || EventSystem.current == null) return;
 
             GameObject selected = EventSystem.current.currentSelectedGameObject;
             if (selected == null || !selected.transform.IsChildOf(_scrollRect.content)) return;

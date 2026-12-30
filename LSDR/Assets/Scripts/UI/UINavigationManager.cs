@@ -108,7 +108,7 @@ namespace LSDR.UI
         public void Update()
         {
             GameObject current = _eventSystem.currentSelectedGameObject;
-            if (ControlScheme.LastUsedDevice is Mouse)
+            if (ControlScheme.UsingPointer)
             {
                 _lastSelected = current;
                 _unhovered = null;

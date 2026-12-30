@@ -63,6 +63,9 @@ namespace LSDR.Entities.Player
         public void Start()
         {
             _controller = GetComponent<CharacterController>();
+#if UNITY_ANDROID && !UNITY_EDITOR
+            if (!GetComponent<Mobile.TouchControls>()) gameObject.AddComponent<Mobile.TouchControls>();
+#endif
             var center = _controller.center;
             center.y = _controller.height / 2;
             _controller.center = center;

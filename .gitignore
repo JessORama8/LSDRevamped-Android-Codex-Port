@@ -68,3 +68,15 @@ storageconf.yaml
 .env
 
 **/.DS_Store
+
+/LSDR/[Ll]ibrary/
+/LSDR/[Tt]emp/
+/LSDR/[Ll]ogs/
+/LSDR/[Bb]uild*/
+/.uba/
+*.aab
+*.obb
+*.jks
+*.keystore
+*.log
+__pycache__/

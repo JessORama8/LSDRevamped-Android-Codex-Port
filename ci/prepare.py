@@ -1,0 +1,190 @@
+"""Pre-import validation and pinned NuGet extraction. Run in a disposable UBA checkout."""
+import hashlib
+import json
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import xml.etree.ElementTree as ET
+import zipfile
+
+ROOT = Path("LSDR")
+SDK = ROOT / "Packages/com.figglewatts.lsdr.sdk"
+CACHE = Path(".uba")
+PACKAGES = {
+    "NVorbis": ("0.9.0", "net45/NVorbis.dll", "1f1b570b9d6100bea79361cf6d223fdf10f1dce5be8ce70a99781f52730d925f"),
+    "protobuf-net": ("2.4.0", "net40/protobuf-net.dll", "8d62bcdc214aa888acce58cf667305047b7a1dadc77b3b298c473da752edd480"),
+    "SharpZipLib": ("1.1.0", "net45/ICSharpCode.SharpZipLib.dll", "0f4bb6666a67fde963d90f4a96fd68eb1d098ef55a936d6e712cea74d4b798ca"),
+    "MoonSharp": ("2.0.0.0", "net40-client/MoonSharp.Interpreter.dll", "6be871a1c30b36503900737d0b2c5c769942286a6e865d96a2a6912ca45ae060"),
+}
+SCENES = "loading_screen intro titlescreen load_mod video_dream text_dream".split()
+
+
+def require(ok, message):
+    if not ok:
+        raise SystemExit(message)
+
+
+def file(path):
+    require(path.is_file() and path.stat().st_size, f"Missing or empty: {path}")
+    return path
+
+
+def digest(path):
+    hash_ = hashlib.sha256()
+    with path.open("rb") as stream:
+        for block in iter(lambda: stream.read(1048576), b""):
+            hash_.update(block)
+    return hash_.hexdigest()
+
+
+def packages(verify):
+    pins = {e.get("id"): e.get("version") for e in ET.parse(file(ROOT / "packages.config")).getroot()}
+    require(pins == {k: v[0] for k, v in PACKAGES.items()}, "Unexpected packages.config versions")
+    for name, (version, member, checksum) in PACKAGES.items():
+        target = ROOT / "nuget-packages" / (name + "." + version) / "lib" / member
+        if verify:
+            dest = SDK / "Vendor" if name == "MoonSharp" else ROOT / "Assets/UnityEditor/Dep/External"
+            require(digest(file(dest / target.name)) == digest(file(target)), f"Incorrect installed {name}")
+            continue
+        # NuGet's flat container normalizes 2.0.0.0 to 2.0.0.
+        key = name.lower()
+        v = "2.0.0" if name == "MoonSharp" else version
+        archive = CACHE / f"{key}.{v}.nupkg"
+        if not archive.exists() or digest(archive) != checksum:
+            url = f"https://api.nuget.org/v3-flatcontainer/{key}/{v}/{archive.name}"
+            subprocess.run(["curl", "-fsSL", "--retry", "2", "-o", str(archive), url], check=True)
+        require(digest(archive) == checksum, f"NuGet checksum mismatch: {archive}")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(archive) as package:
+            target.write_bytes(package.read("lib/" + member))
+        file(target)
+    print("Verified installed DLLs" if verify else "Verified exact NuGet archives")
+
+
+def project():
+    file(Path(".gitattributes"))
+    file(SDK / "package.json")
+    file(ROOT / "Assets/StreamingAssets/credits.json")
+    manifest, lock = [json.loads(file(ROOT / "Packages" / f).read_text())["dependencies"]
+                      for f in ("manifest.json", "packages-lock.json")]
+    browser = "com.unity.assetbundlebrowser"
+    require(manifest.get(browser) == "https://github.com/Unity-Technologies/AssetBundles-Browser.git"
+            and lock[browser]["version"] == manifest[browser]
+            and lock[browser]["hash"] == "ad2a81ec3068eafd48753df1825a8dd7201ce60c"
+            and lock[SDK.name]["source"] == "embedded", "Invalid SDK or AssetBundles-Browser lock")
+    require(manifest["com.unity.inputsystem"] == lock["com.unity.inputsystem"]["version"], "Input lock mismatch")
+    scenes = file(ROOT / "ProjectSettings/EditorBuildSettings.asset").read_text()
+    paths = re.findall(r"enabled: 1\s+path: (.*)", scenes)
+    require(paths == [f"Assets/UnityEditor/Scenes/{s}.unity" for s in SCENES], "Scene order changed")
+    for path in paths:
+        file(ROOT / path)
+    resources = ROOT / "Assets/Resources"
+    original = resources / "Original"
+    file(original / "OriginalDreamsMod.asset")
+    file(original / "OriginalDreams.asset")
+    for i in range(14):
+        stage = f"STG{i:02d}"
+        prefab = file(original / stage / (stage + ".prefab"))
+        require(prefab.read_bytes().startswith(b"%YAML"), f"Invalid dream prefab: {prefab}")
+        file(Path(str(prefab) + ".meta"))
+    inputs = ROOT / "Assets/UnityEditor/Input/InputActions.inputactions"
+    actions = json.loads(inputs.read_text())
+    wrapper = inputs.with_suffix(".cs").read_text().split('FromJson(@"', 1)[1].split('");', 1)[0]
+    require(json.loads(wrapper.replace('""', '"')) == actions, "Input wrapper stale")
+    ui = actions["maps"][1]
+    for action, suffix in (("Point", "position"), ("Click", "press")):
+        require(any(a["name"] == action and a["type"] == "PassThrough" for a in ui["actions"])
+                and any(b["action"] == action and b["path"] == "<Touchscreen>/touch*/" + suffix
+                        for b in ui["bindings"]), "Missing touch binding " + action)
+
+
+def pointers():
+    # Read committed pointers, even if the checkout already contains smudged files.
+    entries = subprocess.check_output(["git", "ls-tree", "-rz", "HEAD", "LSDR"]).split(b"\0")
+    paths, ids = [], []
+    for entry in entries[:-1]:
+        meta, path = entry.split(b"\t", 1)
+        if path.lower().endswith((b".dll", b".webm", b".png", b".ogg", b".wav", b".tmap", b".tobj")):
+            paths.append(Path(path.decode()))
+            ids.append(meta.split()[-1])
+    blobs = subprocess.check_output(["git", "cat-file", "--batch"], input=b"\n".join(ids) + b"\n")
+    pos = 0
+    for path in paths:
+        line = blobs.index(b"\n", pos)
+        size = int(blobs[pos:line].split()[-1])
+        data = blobs[line+1:line+1+size]
+        pos = line + 2 + size
+        match = re.fullmatch(rb"version https://git-lfs.github.com/spec/v1\noid sha256:([a-f0-9]{64})\nsize (\d+)\n?", data)
+        require(match, f"Expected LFS pointer in HEAD: {path}")
+        yield path, match[1].decode(), int(match[2])
+
+
+def optional(path):
+    if path.suffix.lower() not in (".wav", ".ogg"):
+        return False
+    return not ({"ETCSE", "SE"} & set(path.parts) or path.name in {
+        "linkSound.wav", "click.wav", "select.ogg", "sfxTest.wav", "SE_00003.ogg", "womp-womp.wav"})
+
+
+def valid(path, oid, size):
+    return path.is_file() and path.stat().st_size == size and digest(path) == oid
+
+
+def assets():
+    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+    print("Validating LFS at", revision)
+    needed, omitted = [], []
+    for path, oid, size in pointers():
+        if optional(path):
+            # Quarantine unavailable music and raw song data outside Unity's import tree.
+            if not valid(path, oid, size):
+                omitted.append(path)
+            continue
+        if path.name != "MoonSharp.Interpreter.dll":
+            needed.append((path, oid, size))
+    require(sum(p.suffix == ".webm" for p, *_ in needed) >= 38 and
+            sum(p.suffix == ".png" for p, *_ in needed) >= 138, "Missing video or texture pointers")
+    media = Path(next(s.split("=", 1)[1] for s in subprocess.check_output(
+        ["git", "lfs", "env"], text=True).splitlines() if s.startswith("LocalMediaDir=")))
+    pending = [(p, h, n, media / h[:2] / h[2:4] / h) for p, h, n in needed if not valid(p, h, n)]
+    missing = [p for p, h, n, src in pending if not valid(src, h, n)]
+    if missing:
+        # Only named SFX and non-audio extensions. No unrestricted LFS pull or checkout.
+        include = ["*.webm", "*.png", "*.dll", "*.tmap", "*.tobj"]
+        include.extend(p.as_posix() for p in missing if p.suffix in (".wav", ".ogg"))
+        result = subprocess.run(["git", "lfs", "fetch", "--include=" + ",".join(include),
+                                 "--exclude=", "origin", revision], capture_output=True, text=True)
+        if result.returncode:
+            log = (result.stderr + result.stdout).lower()
+            reason = next((s for s in ("quota", "bandwidth", "403", "401", "permission", "404", "missing object")
+                           if s in log), "check origin, authentication and LFS availability")
+            raise SystemExit(f"LFS fetch failed ({reason}): " + ", ".join(map(str, missing)))
+    for path, oid, size, src in pending:
+        require(valid(src, oid, size), f"Missing or corrupt LFS object {oid}: {path}")
+        if path.exists() and path.stat().st_size:
+            require(path.stat().st_size < 1024 and path.read_bytes().startswith(b"version https://git-lfs."),
+                    f"Refusing to replace modified asset: {path}")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(src, path)
+        require(valid(path, oid, size), f"Failed LFS validation: {path}")
+    (CACHE / "missing-audio.txt").write_text("\n".join(map(str, omitted)), encoding="utf8")
+    print(f"Verified {len(needed)} assets. Optional audio missing: {len(omitted)} (see .uba/missing-audio.txt)")
+    if "--stage" in sys.argv:
+        for path in omitted + list((ROOT / "Assets/Resources/Original").glob("STG*/*.SEQ")):
+            for item in (path, Path(str(path) + ".meta")):
+                if item.exists():
+                    dest = CACHE / "excluded" / item
+                    dest.parent.mkdir(parents=True, exist_ok=True)
+                    item.replace(dest)
+
+
+if __name__ == "__main__":
+    CACHE.mkdir(exist_ok=True)
+    if "--verify-installed" in sys.argv:
+        packages(True)
+    else:
+        project()
+        packages(False)
+        assets()

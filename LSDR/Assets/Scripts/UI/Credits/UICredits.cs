@@ -21,11 +21,34 @@ namespace LSDR.UI.Credits
         private readonly ToriiSerializer _serializer = new ToriiSerializer();
         private bool _creditsFinished;
 
-        public void Start() { load(); }
+        public System.Collections.IEnumerator Start()
+        {
+            if (Application.platform != RuntimePlatform.Android)
+            {
+                load();
+                yield break;
+            }
+
+            using var request = UnityEngine.Networking.UnityWebRequest.Get(
+                Application.streamingAssetsPath + "/" + CREDITS_FILE_PATH);
+            yield return request.SendWebRequest();
+            if (request.result == UnityEngine.Networking.UnityWebRequest.Result.Success)
+            {
+                try
+                {
+                    populate(Newtonsoft.Json.JsonConvert.DeserializeObject<List<CreditsSection>>(request.downloadHandler.text));
+                    yield break;
+                }
+                catch (Newtonsoft.Json.JsonException error) { Debug.LogException(error); }
+            }
+            Debug.LogWarning("Could not load credits: " + request.error);
+            OnCreditsEnd.Raise();
+        }
 
         public void Update()
         {
-            if (Controls.InputActions.Game.Run.IsPressed())
+            if (!_creditsFinished && (Controls.InputActions.Game.Run.IsPressed() ||
+                UnityEngine.InputSystem.Touchscreen.current?.primaryTouch.press.wasPressedThisFrame == true))
             {
                 OnCreditsEnd.Raise();
                 _creditsFinished = true;
@@ -52,6 +75,11 @@ namespace LSDR.UI.Credits
                 _serializer.Deserialize<List<CreditsSection>>(PathUtil.Combine(Application.streamingAssetsPath,
                     CREDITS_FILE_PATH));
 
+            populate(creditsSections);
+        }
+
+        private void populate(List<CreditsSection> creditsSections)
+        {
             addObject(UITitleTextPrefab);
 
             foreach (CreditsSection section in creditsSections) createSection(section);

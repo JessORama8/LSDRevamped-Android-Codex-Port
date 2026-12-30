@@ -97,6 +97,8 @@ namespace LSDR.Game
                 // create the default settings
                 Debug.Log("Settings.json not found, creating default settings");
                 Settings = new GameSettings(ModLoaderSystem, GameSaveSystem, this);
+                if (Application.platform == RuntimePlatform.Android)
+                    Settings.CurrentControlSchemeIndex = ControlSchemeLoader.Schemes.FindIndex(s => s.Name == "Revamped" && !s.Editable);
             }
 
             if (Settings.Profiles.Count == 0) Settings.Profiles = SettingsProfile.CreateDefaultProfiles();
@@ -128,7 +130,8 @@ namespace LSDR.Game
             // set the resolution, falling back to native
             var size = new Vector2Int(Settings.ResolutionWidth, Settings.ResolutionHeight);
             if (size == Vector2Int.zero || !DisplayOptions.Resolutions.Contains(size)) size = DisplayOptions.NativeResolution;
-            Screen.SetResolution(size.x, size.y, Settings.Fullscreen);
+            if (Application.platform != RuntimePlatform.Android)
+                Screen.SetResolution(size.x, size.y, Settings.Fullscreen);
 
             // set retro shader affine intensity
             Shader.SetGlobalFloat("_AffineIntensity", Settings.AffineIntensity);
@@ -163,6 +166,12 @@ namespace LSDR.Game
         protected void applyFramerate()
         {
             int limit = Settings.FramerateLimit;
+            if (Application.platform == RuntimePlatform.Android)
+            {
+                QualitySettings.vSyncCount = 0;
+                Application.targetFrameRate = limit > 0 ? limit : 60;
+                return;
+            }
             int refreshRate = Screen.currentResolution.refreshRate;
             int refreshesPerFrame = limit > 0 && refreshRate > 0 ? Mathf.Max(1, Mathf.RoundToInt((float)refreshRate / limit)) : 1;
             bool vSync = Settings.VSync && refreshesPerFrame <= 4;

@@ -15,7 +15,8 @@ namespace LSDR.Game
         protected readonly List<LSDRevampedMod> _loadedMods = new List<LSDRevampedMod>();
         public List<LSDRevampedMod> Mods => _loadedMods;
 
-        protected string _modsDirectory => Path.Combine(Application.streamingAssetsPath, "mods");
+        protected string _modsDirectory => Path.Combine(Application.platform == RuntimePlatform.Android
+            ? Application.persistentDataPath : Application.streamingAssetsPath, "mods");
 
         public bool ModsAvailable => _loadedMods.Count > 0;
 
@@ -41,16 +42,14 @@ namespace LSDR.Game
                 yield break;
             }
 
-            ensureDirectory();
-
             foreach (var builtInPath in BuiltInMods)
             {
                 ResourceRequest req = Resources.LoadAsync<LSDRevampedMod>(builtInPath);
                 yield return req;
-                _loadedMods.Add((LSDRevampedMod)req.asset);
+                addMod(req.asset as LSDRevampedMod, builtInPath);
             }
 
-            string[] modDirectories = Directory.GetDirectories(_modsDirectory);
+            string[] modDirectories = optionalFiles();
             foreach (var modFolder in modDirectories)
             {
                 var modFolderWithPlatform = Path.Combine(modFolder, getPlatformPathFragment());
@@ -62,7 +61,7 @@ namespace LSDR.Game
                 }
 
                 string[] modFiles =
-                    Directory.GetFiles(modFolderWithPlatform, "*.lsdrmod", SearchOption.AllDirectories);
+                    optionalFiles(modFolderWithPlatform);
                 if (modFiles.Length <= 0)
                 {
                     Debug.LogWarning(
@@ -74,7 +73,7 @@ namespace LSDR.Game
                 {
                     var bundleLoadRequest = AssetBundle.LoadFromFileAsync(modFile);
                     yield return bundleLoadRequest;
-                    if (bundleLoadRequest == null)
+                    if (bundleLoadRequest?.assetBundle == null)
                     {
                         Debug.LogWarning($"Unable to load mod '{modFile}', error loading asset bundle");
                         continue;
@@ -96,8 +95,7 @@ namespace LSDR.Game
                     }
 
                     LSDRevampedMod mod = (LSDRevampedMod)modLoadRequest.allAssets[0];
-                    mod.SetSourceBundle(bundleLoadRequest.assetBundle);
-                    _loadedMods.Add(mod);
+                    addMod(mod, modFile, bundleLoadRequest.assetBundle);
                 }
             }
 
@@ -114,15 +112,13 @@ namespace LSDR.Game
                 return;
             }
 
-            ensureDirectory();
-
             foreach (var builtInPath in BuiltInMods)
             {
                 var mod = Resources.Load<LSDRevampedMod>(builtInPath);
-                _loadedMods.Add(mod);
+                addMod(mod, builtInPath);
             }
 
-            string[] modDirectories = Directory.GetDirectories(_modsDirectory);
+            string[] modDirectories = optionalFiles();
             foreach (var modFolder in modDirectories)
             {
                 var modFolderWithPlatform = Path.Combine(modFolder, getPlatformPathFragment());
@@ -134,7 +130,7 @@ namespace LSDR.Game
                 }
 
                 string[] modFiles =
-                    Directory.GetFiles(modFolderWithPlatform, "*.lsdrmod", SearchOption.AllDirectories);
+                    optionalFiles(modFolderWithPlatform);
                 if (modFiles.Length <= 0)
                 {
                     Debug.LogWarning(
@@ -164,9 +160,37 @@ namespace LSDR.Game
                         continue;
                     }
 
-                    mods[0].SetSourceBundle(loadedBundle);
-                    _loadedMods.Add(mods[0]);
+                    addMod(mods[0], modFile, loadedBundle);
                 }
+            }
+        }
+
+        private void addMod(LSDRevampedMod mod, string path, AssetBundle bundle = null)
+        {
+            if (!mod || mod.Journals == null || mod.Journals.Count == 0 ||
+                mod.Journals.Exists(j => !j || j.Dreams == null || j.Dreams.Count == 0 ||
+                    j.Dreams.Exists(d => !d || string.IsNullOrEmpty(d.DreamPrefabPath))))
+            {
+                Debug.LogWarning($"Skipping invalid mod: {path}");
+                if (bundle) bundle.Unload(true);
+                return;
+            }
+            if (bundle) mod.SetSourceBundle(bundle);
+            _loadedMods.Add(mod);
+        }
+
+        private string[] optionalFiles(string folder = null)
+        {
+            try
+            {
+                if (folder != null) return Directory.GetFiles(folder, "*.lsdrmod", SearchOption.AllDirectories);
+                ensureDirectory();
+                return Directory.GetDirectories(_modsDirectory);
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is System.Security.SecurityException)
+            {
+                Debug.LogWarning($"Optional mods unavailable: {e.Message}");
+                return Array.Empty<string>();
             }
         }
 
@@ -183,6 +207,7 @@ namespace LSDR.Game
                 var r when r == RuntimePlatform.WindowsPlayer || r == RuntimePlatform.WindowsEditor => "windows",
                 var r when r == RuntimePlatform.LinuxPlayer || r == RuntimePlatform.LinuxEditor => "linux",
                 var r when r == RuntimePlatform.OSXPlayer || r == RuntimePlatform.OSXEditor => "mac",
+                RuntimePlatform.Android => "android",
                 _ => throw new InvalidOperationException($"platform {Application.platform} not supported")
             };
         }

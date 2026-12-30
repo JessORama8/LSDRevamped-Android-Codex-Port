@@ -34,7 +34,7 @@ namespace LSDR.UI
         private IEnumerator waitFrameThenSelect()
         {
             yield return null;
-            if (!(ControlScheme.LastUsedDevice is Mouse) || SelectEvenWithMouse) GetComponent<Selectable>().Select();
+            if (!ControlScheme.UsingPointer || SelectEvenWithMouse) GetComponent<Selectable>().Select();
         }
     }
 }

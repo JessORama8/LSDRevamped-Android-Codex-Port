@@ -1,0 +1,13 @@
+<linker>
+  <assembly fullname="Assembly-CSharp">
+    <type fullname="LSDR.Lua.*" preserve="all" />
+    <type fullname="LSDR.InputManagement.ControlScheme" preserve="all" />
+    <type fullname="LSDR.Game.GameSaveData*" preserve="all" />
+    <type fullname="LSDR.Game.GameSettings" preserve="all" />
+    <type fullname="LSDR.Game.SettingsProfile" preserve="all" />
+    <type fullname="LSDR.UI.Credits.CreditsSection" preserve="all" />
+  </assembly>
+  <assembly fullname="Figglewatts.LSDR.SDK">
+    <type fullname="LSDR.SDK.Lua.*" preserve="all" />
+  </assembly>
+</linker>

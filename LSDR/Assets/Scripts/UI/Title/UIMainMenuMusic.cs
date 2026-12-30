@@ -29,6 +29,7 @@ namespace LSDR.UI.Title
                 source.clip = DownerMusic;
             else if (dayNumMod <= 40) source.clip = UpperMusic;
 
+            if (!source.clip) return;
             source.loop = true;
             source.Play();
         }

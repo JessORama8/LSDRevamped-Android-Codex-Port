@@ -13,7 +13,7 @@ namespace LSDR.UI.Title
             "https://itch.io/api/1/x/wharf/latest?target=figglewatts/lsd-revamped&channel_name=windows";
         public Text NewVersionText;
 
-        public void Start() { StartCoroutine(checkIsLatestVersion()); }
+        public void Start() { if (Application.platform != RuntimePlatform.Android) StartCoroutine(checkIsLatestVersion()); }
 
         private IEnumerator checkIsLatestVersion()
         {

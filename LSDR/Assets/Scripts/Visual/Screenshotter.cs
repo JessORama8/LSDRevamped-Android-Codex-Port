@@ -14,7 +14,7 @@ namespace LSDR.Visual
 
         public void Update()
         {
-            if (Keyboard.current[Key.F9].wasPressedThisFrame) TakeScreenshot();
+            if (Keyboard.current != null && Keyboard.current[Key.F9].wasPressedThisFrame) TakeScreenshot();
         }
 
         public void Initialise()

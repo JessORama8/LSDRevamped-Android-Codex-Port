@@ -53,6 +53,7 @@ namespace LSDR.Game
             // do game startup stuff here
             if (!testing)
             {
+                Mobile.MobileDiagnostics.Stage("Console and Lua");
                 DevConsole.Initialise();
 
                 DreamSystem.Initialise();
@@ -64,6 +65,7 @@ namespace LSDR.Game
                 FadeManager.ProvideManaged(ToriiFader.Instance);
                 MixerGroupProviderManager.ProvideManaged(new MixerGroupProvider());
 
+                Mobile.MobileDiagnostics.Stage("Built-in journals");
                 yield return Coroutines.Instance.StartCoroutine(ModLoaderSystem.LoadModsAsync());
                 if (!ModLoaderSystem.ModsAvailable)
                 {
@@ -90,11 +92,15 @@ namespace LSDR.Game
                 Shader.SetGlobalFloat("_FogStep", value: 0.08F);
                 Shader.SetGlobalFloat("AffineIntensity", value: 0.5F);
 
+                Mobile.MobileDiagnostics.Stage("Control schemes");
                 ControlSchemeLoaderSystem.LoadSchemes();
+                Mobile.MobileDiagnostics.Stage("Settings");
                 SettingsSystem.Load();
+                Mobile.MobileDiagnostics.Stage("Save data");
                 GameSaveSystem.Load();
             }
 
+            Mobile.MobileDiagnostics.Stage("Ready");
             GameLoaded = true;
             OnGameLoaded.Raise();
             OnGameLoadedProgrammatic?.Invoke();

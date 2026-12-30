@@ -132,6 +132,11 @@ namespace LSDR.Entities.Player
             // sensitivity calculation
             Vector2 adjustedLookVec = lookVec * DEGREES_PER_DOT * Settings.Settings.LookSensitivity;
 
+#if UNITY_ANDROID && !UNITY_EDITOR
+            Vector2 drag = Mobile.TouchControls.Look;
+            if (ControlScheme.Current.InvertLookY) drag.y *= -1;
+            adjustedLookVec += drag * (10f * Settings.Settings.LookSensitivity);
+#endif
             // rotate the camera around the Y axis based on mouse horizontal movement
             transform.Rotate(xAngle: 0,
                 adjustedLookVec.x,
@@ -146,7 +151,11 @@ namespace LSDR.Entities.Player
 
             // update the transform's rotation with the newly applied rotation
             Transform targetTransform = target.transform;
-            temp.localEulerAngles = new Vector3(_rotationX, targetTransform.localEulerAngles.y, z: 0);
+            float yaw = targetTransform.localEulerAngles.y;
+#if UNITY_ANDROID && !UNITY_EDITOR
+            yaw = ControlScheme.InputActions.Game.LookBehind.IsPressed() ? 180f : 0f;
+#endif
+            temp.localEulerAngles = new Vector3(_rotationX, yaw, z: 0);
 
             // interpolate between the old rotation and the new rotation
             target.transform.localEulerAngles = temp.localEulerAngles;

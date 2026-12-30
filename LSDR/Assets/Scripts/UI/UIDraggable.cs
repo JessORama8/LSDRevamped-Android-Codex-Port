@@ -6,7 +6,7 @@ namespace LSDR.UI
     /// <summary>
     ///     When attached to a gameobject, make a given transform draggable with the mouse.
     /// </summary>
-    public class UIDraggable : MonoBehaviour, IPointerDownHandler, IPointerUpHandler
+    public class UIDraggable : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IDragHandler
     {
         /// <summary>
         ///     The target of this draggable.
@@ -35,11 +35,11 @@ namespace LSDR.UI
             }
         }
 
-        private void Update()
+        public void OnDrag(PointerEventData dt)
         {
             if (isMouseDown)
             {
-                Vector3 currentPosition = MousePosToCanvasPos(Input.mousePosition);
+                Vector3 currentPosition = MousePosToCanvasPos(dt.position);
 
                 Vector3 diff = currentPosition - startMousePosition;
 
@@ -54,7 +54,7 @@ namespace LSDR.UI
             isMouseDown = true;
 
             startPosition = Target.position;
-            startMousePosition = MousePosToCanvasPos(Input.mousePosition);
+            startMousePosition = MousePosToCanvasPos(dt.position);
         }
 
         public void OnPointerUp(PointerEventData dt)

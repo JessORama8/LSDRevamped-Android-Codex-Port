@@ -10,7 +10,7 @@ namespace Torii.Console
 
         public void Update()
         {
-            if (Keyboard.current[ConsoleKey].wasPressedThisFrame)
+            if (Keyboard.current != null && Keyboard.current[ConsoleKey].wasPressedThisFrame)
             {
                 Console.ToggleVisible();
             }

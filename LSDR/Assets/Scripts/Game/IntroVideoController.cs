@@ -29,10 +29,21 @@ namespace LSDR.Game
         {
             ToriiFader.Instance.FadeOut(0.1f);
 
+            _videoPlayer.errorReceived += videoError;
+            if (IntroVideos == null || IntroVideos.Length == 0) { endIntro(_videoPlayer); return; }
             var randomVideo = RandUtil.RandomArrayElement(IntroVideos);
+            if (!randomVideo) { endIntro(_videoPlayer); return; }
             _videoPlayer.clip = randomVideo;
+            _deadline = Time.unscaledTime + 12;
             _videoPlayer.loopPointReached += endIntro;
             _videoPlayer.Play();
+        }
+
+        private float _deadline;
+        private void videoError(VideoPlayer player, string message)
+        {
+            Debug.LogWarning(message);
+            endIntro(player);
         }
 
         public void Update()
@@ -40,7 +51,9 @@ namespace LSDR.Game
             bool skipInputPressed = Gamepad.current != null && (Gamepad.current.buttonSouth.wasPressedThisFrame ||
                                                                 Gamepad.current.startButton.wasPressedThisFrame);
             bool skipKeyPressed = Keyboard.current != null && Keyboard.current.anyKey.wasPressedThisFrame;
-            if (!_over && _videoPlayer.isPlaying && (skipInputPressed || skipKeyPressed))
+            bool tap = Touchscreen.current?.primaryTouch.press.wasPressedThisFrame == true;
+            if (_videoPlayer.isPlaying) _deadline = Time.unscaledTime + 12;
+            if (!_over && (tap || skipInputPressed || skipKeyPressed || Time.unscaledTime > _deadline))
             {
                 endIntro(_videoPlayer);
             }
@@ -48,7 +61,10 @@ namespace LSDR.Game
 
         protected void endIntro(VideoPlayer player)
         {
+            if (_over) return;
             _over = true;
+            player.errorReceived -= videoError;
+            player.loopPointReached -= endIntro;
             player.Pause();
             ToriiFader.Instance.FadeIn(Color.black, 1f, () =>
             {

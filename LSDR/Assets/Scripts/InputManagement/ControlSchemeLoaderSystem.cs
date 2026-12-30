@@ -24,6 +24,8 @@ namespace LSDR.InputManagement
         public InputActions InputActions { get; protected set; }
         public InputDevice LastUsedDevice { get; protected set; }
 
+        public bool UsingPointer => LastUsedDevice is Mouse || LastUsedDevice is Touchscreen;
+
         public bool LastUsedGamepad => LastUsedDevice is Gamepad;
 
         public ControlScheme Current
@@ -72,7 +74,8 @@ namespace LSDR.InputManagement
 
         // only the devices people play with count, not things like a controller's motion sensors
         protected static bool isPlayerDevice(InputDevice device) =>
-            device is Mouse || device is Keyboard || device is Gamepad;
+            device is Mouse || device is Keyboard || device is Touchscreen ||
+            (device is Gamepad && device.name != "LSDRTouchPad");
 
         protected void setLastUsedDevice(InputDevice device)
         {

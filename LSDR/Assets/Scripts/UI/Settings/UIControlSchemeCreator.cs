@@ -149,7 +149,7 @@ namespace LSDR.UI.Settings
 
         protected void selectForController(Selectable selectable)
         {
-            if (selectable == null || ControlSchemeLoader.LastUsedDevice is Mouse) return;
+            if (selectable == null || ControlSchemeLoader.UsingPointer) return;
             selectable.Select();
         }
 

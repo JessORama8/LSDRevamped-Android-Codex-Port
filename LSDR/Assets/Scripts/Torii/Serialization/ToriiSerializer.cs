@@ -24,6 +24,9 @@ namespace Torii.Serialization
 
         static ToriiSerializer()
         {
+            #if UNITY_ANDROID && ENABLE_IL2CPP
+            RuntimeTypeModel.Default.AutoCompile = false;
+#endif
             // add some protobuf converters for common Unity3D types
             RuntimeTypeModel.Default.Add(typeof(Vector3), applyDefaultBehaviour: true).Add("x").Add("y").Add("z");
             RuntimeTypeModel.Default.Add(typeof(Quaternion), applyDefaultBehaviour: true).Add("x").Add("y").Add("z")

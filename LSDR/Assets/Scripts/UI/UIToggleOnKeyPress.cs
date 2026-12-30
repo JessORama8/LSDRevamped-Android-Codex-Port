@@ -10,7 +10,7 @@ namespace LSDR.UI
 
         public void Update()
         {
-            if (Keyboard.current[Key].wasPressedThisFrame) Target.SetActive(!Target.activeSelf);
+            if (Keyboard.current != null && Keyboard.current[Key].wasPressedThisFrame) Target.SetActive(!Target.activeSelf);
         }
     }
 }

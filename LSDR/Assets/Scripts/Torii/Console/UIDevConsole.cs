@@ -40,7 +40,7 @@ namespace Torii.Console
 
             CommandInputField.onEndEdit.AddListener(val =>
             {
-                // submit command on press enter
+                if (Keyboard.current == null) return;
                 if (Keyboard.current.enterKey.wasPressedThisFrame ||
                     Keyboard.current.numpadEnterKey.wasPressedThisFrame) commandSubmit(val);
             });
@@ -58,6 +58,7 @@ namespace Torii.Console
                 EventSystem.current.SetSelectedGameObject(CommandInputField.gameObject);
             }
 
+            if (Keyboard.current == null) return;
             // print completions on tab
             if (Keyboard.current.tabKey.wasPressedThisFrame) PrintCompletions(CommandInputField.text);
 

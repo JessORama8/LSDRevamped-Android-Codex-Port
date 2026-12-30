@@ -44,7 +44,7 @@ namespace LSDR.UI
 
         public void UpdateSongText(SongAsset currentSong)
         {
-            if (currentSong == null)
+            if (currentSong == null || currentSong.IsSilent)
             {
                 SongNameTextElement.text = "No song playing";
                 SongArtistTextElement.text = "";
