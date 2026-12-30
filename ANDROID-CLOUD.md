@@ -42,4 +42,6 @@ The builder needs Bash, Git, Git LFS, curl, Python 3.9+ (native python.exe under
 
 Post-build requires ANDROID_SDK_ROOT, ANDROID_HOME or Android tools on PATH, including build-tools 35+ for zipalign -P 16. The script checks fresh output near UNITY_PLAYER_PATH and optional output directories, signature, package, versions, ABI, ZIP alignment and ELF LOAD segments. A missing tool leaves the check unverified. A failed alignment check needs a compatible editor or native library. Do not infer page size from the phone model.
 
+Build #3 at 8fe9722 exported the APK and stopped at “Missing or ambiguous signer certificate”. Build Tools 37 reproduces that error with the old script because its signer labels changed. The hook now asks apksigner to verify the APK and return the certificate in PEM format. It requires one signer and one certificate and hashes the decoded certificate for the SHA-256 pin. Keep the same keystore. Look for both **Signer SHA-256** and **Verified 16 KB ZIP and ELF alignment** in the next build log.
+
 Local checks are `python3 ci/test_port.py`, `bash -n ci/uba-prebuild.sh`, `bash -n ci/uba-postbuild.sh` and `git diff --check`. These do not establish Unity compilation, Android compatibility or playability. Inspect actual IL2CPP, shader, package resolution, serialization, MoonSharp and device results before accepting the migration.

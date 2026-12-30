@@ -1,4 +1,7 @@
 """Inspect a single signed UBA player before artifact upload. Never modify it."""
+import base64
+import binascii
+import hashlib
 import os
 from pathlib import Path
 import re
@@ -70,17 +73,34 @@ def manifest(info):
     require(int(package[2]) > int(os.getenv("PREVIOUS_VERSION_CODE", "0")), "Version must increase")
 
 
-def inspect(apk):
-    print("APK", apk.name, "SHA-256", digest(apk), flush=True)
-    signer, aapt, align = map(tool, ("apksigner", "aapt", "zipalign"))
-    signature = subprocess.check_output([signer, "verify", "--verbose", "--print-certs", str(apk)], text=True)
-    certs = re.findall(r"Signer #\d+ certificate SHA-256 digest: ([0-9a-fA-F]{64})", signature)
-    require(len(certs) == 1, "Missing or ambiguous signer certificate")
-    print("Signer SHA-256", certs[0])
+def verify_signer(signer, apk):
+    # Build-tools 37 changed "Signer #1" to scheme labels like "V3.0 Signer:".
+    # Hash the verified certificate itself, independent of these display labels.
+    output = subprocess.check_output([signer, "verify", "--verbose", "--print-certs-pem", str(apk)])
+    lines = [line.strip() for line in output.splitlines()]
+    counts = [line for line in lines if line.startswith(b"Number of signers:")]
+    require(counts == [b"Number of signers: 1"], "apksigner must report exactly one signer")
+    begin, end = b"-----BEGIN CERTIFICATE-----", b"-----END CERTIFICATE-----"
+    require(lines.count(begin) == lines.count(end) == 1,
+            f"Expected one verified signer certificate, found {lines.count(begin)} PEM blocks")
+    try:
+        der = base64.b64decode(b"".join(lines[lines.index(begin)+1:lines.index(end)]), validate=True)
+    except binascii.Error:
+        raise SystemExit("Malformed apksigner certificate encoding")
+    require(der, "Empty apksigner certificate")
+    fingerprint = hashlib.sha256(der).hexdigest()
+    print("Signer SHA-256", fingerprint)
     pin = os.getenv("EXPECTED_SIGNER_SHA256", "").replace(":", "").lower()
     if not pin:
         print("WARNING: no signer pin. Compare to installed build before updating.")
-    require(not pin or certs[0].lower() == pin, "Signer changed! Stop before updating.")
+    require(not pin or fingerprint == pin, "Signer changed! Stop before updating.")
+
+
+def inspect(apk):
+    print("APK", apk.name, "SHA-256", digest(apk), flush=True)
+    signer, aapt, align = map(tool, ("apksigner", "aapt", "zipalign"))
+    print("Android tool directories:", *(Path(p).parent.name for p in (signer, aapt, align)), flush=True)
+    verify_signer(signer, apk)
     manifest(subprocess.check_output([aapt, "dump", "badging", str(apk)], encoding="utf8", errors="replace"))
     help_text = subprocess.run([align, "-h"], capture_output=True, text=True)
     require("-P" in help_text.stdout + help_text.stderr, "Missing 16 KB zipalign support. Use build-tools 35+.")

@@ -14,6 +14,30 @@ import prepare
 
 
 class Checks(unittest.TestCase):
+    def test_signer_labels_and_pin(self):
+        # The PEM contains "abc". Only its SHA-256 should satisfy the pin.
+        pin = "BA:78:16:BF:8F:01:CF:EA:41:41:40:DE:5D:AE:22:23:B0:03:61:A3:96:17:7A:9C:B4:10:FF:61:F2:00:15:AD"
+        for label in (b"Signer #1", b"V3.0 Signer:", b"V2 Signer:"):
+            report = (b"Number of signers: 1\r\n" + label + b" certificate DN: CN=Test\r\n"
+                      b"-----BEGIN CERTIFICATE-----\r\nYWJj\r\n-----END CERTIFICATE-----\r\n")
+            with self.subTest(label=label), patch.object(subprocess, "check_output", return_value=report) as run:
+                with patch.dict(os.environ, EXPECTED_SIGNER_SHA256=pin):
+                    inspect_apk.verify_signer("apksigner", Path("app.apk"))
+                run.assert_called_once_with(["apksigner", "verify", "--verbose", "--print-certs-pem", "app.apk"])
+                with patch.dict(os.environ, EXPECTED_SIGNER_SHA256="00"*32), self.assertRaisesRegex(SystemExit, "changed"):
+                    inspect_apk.verify_signer("apksigner", Path("app.apk"))
+
+    def test_invalid_signers(self):
+        one = b"Number of signers: 1\n"
+        pem = b"-----BEGIN CERTIFICATE-----\nYWJj\n-----END CERTIFICATE-----\n"
+        for output in (one, pem, b"Number of signers: 2\n" + pem, one + pem*2,
+                       one + pem.replace(b"YWJj", b""), one + pem.replace(b"YWJj", b"!!!!")):
+            with patch.object(subprocess, "check_output", return_value=output), self.assertRaises(SystemExit):
+                inspect_apk.verify_signer("apksigner", Path("app.apk"))
+        failure = subprocess.CalledProcessError(1, ["apksigner"], output=one + pem)
+        with patch.object(subprocess, "check_output", side_effect=failure), self.assertRaises(subprocess.CalledProcessError):
+            inspect_apk.verify_signer("apksigner", Path("app.apk"))
+
     def test_project(self):
         prepare.project()
         base = Path("LSDR/Assets/UnityEditor")
